@@ -46,3 +46,25 @@ MODEL_CATALOG: dict[str, ModelSpec] = {
     ),
 }
 
+_ALIASES: dict[str, str] = {
+    "gpt4o": "gpt-4o",
+    "gpt4o-mini": "gpt-4o-mini",
+    "sonnet": "claude-3-5-sonnet",
+    "haiku": "claude-3-haiku",
+    "llama3-70b": "llama-3.1-70b",
+}
+
+
+def register_model(spec: ModelSpec) -> None:
+    """Register or override a model specification in the catalog."""
+    MODEL_CATALOG[spec.name] = spec
+
+
+def get_model_spec(model: str) -> ModelSpec:
+    """Look up a ModelSpec by exact name or normalized alias."""
+    key = model.strip().lower()
+    canonical = _ALIASES.get(key, key)
+    if canonical not in MODEL_CATALOG:
+        known = ", ".join(sorted(MODEL_CATALOG))
+        raise BudgetError(f"Unknown model '{model}'. Known models: {known}")
+    return MODEL_CATALOG[canonical]
