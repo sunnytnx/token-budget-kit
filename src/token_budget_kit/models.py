@@ -59,3 +59,51 @@ class CostBreakdown:
         }
 
 
+@dataclass(frozen=True)
+class BudgetSection:
+    """Candidate prompt section competing for space inside a token budget."""
+
+    name: str
+    text: str
+    priority: int = 5
+    min_tokens: int = 0
+    max_tokens: int | None = None
+    truncatable: bool = True
+
+    def __post_init__(self) -> None:
+        if not self.name.strip():
+            raise BudgetError("section name cannot be empty")
+        if self.min_tokens < 0:
+            raise BudgetError("min_tokens cannot be negative")
+        if self.max_tokens is not None and self.max_tokens < self.min_tokens:
+            raise BudgetError("max_tokens cannot be smaller than min_tokens")
+
+
+@dataclass(frozen=True)
+class SectionAllocation:
+    """Allocated text and token accounting for a single section."""
+
+    name: str
+    allocated_text: str
+    original_tokens: int
+    allocated_tokens: int
+    truncated: bool
+
+
+@dataclass
+class AllocationPlan:
+    """Result of packing prompt sections into a context window budget."""
+
+    max_tokens: int
+    reserve_output_tokens: int
+    available_input_tokens: int
+    sections: list[SectionAllocation] = field(default_factory=list)
+    dropped_sections: list[str] = field(default_factory=list)
+
+    @property
+    def total_allocated(self) -> int:
+        return sum(s.allocated_tokens for s in self.sections)
+
+    @property
+    def remaining_tokens(self) -> int:
+        return max(0, self.available_input_tokens - self.total_allocated)
