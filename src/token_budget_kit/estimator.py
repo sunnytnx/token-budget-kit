@@ -38,3 +38,22 @@ def estimate_tokens(text: str, model: str = "gpt-4o") -> int:
     return max(1, math.ceil(total))
 
 
+def chat_tokens(
+    messages: Sequence[dict[str, str]],
+    model: str = "gpt-4o",
+    tokens_per_message: int = 4,
+    reply_priming_tokens: int = 3,
+) -> int:
+    """Estimate total prompt tokens for a chat-completions message array."""
+    if tokens_per_message < 0 or reply_priming_tokens < 0:
+        raise BudgetError("message overhead constants cannot be negative")
+    total = reply_priming_tokens
+    for msg in messages:
+        total += tokens_per_message
+        total += estimate_tokens(msg.get("role", ""), model=model)
+        total += estimate_tokens(msg.get("content", ""), model=model)
+        if "name" in msg:
+            total += estimate_tokens(msg["name"], model=model) + 1
+    return total
+
+
