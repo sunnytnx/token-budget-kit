@@ -57,3 +57,64 @@ def chat_tokens(
     return total
 
 
+def estimate_cost(
+    input_tokens: int,
+    output_tokens: int,
+    model: str = "gpt-4o",
+    cached_input_tokens: int = 0,
+) -> CostBreakdown:
+    """Compute USD cost breakdown for an inference request."""
+    if input_tokens < 0 or output_tokens < 0 or cached_input_tokens < 0:
+        raise BudgetError("token counts cannot be negative")
+    if cached_input_tokens > input_tokens:
+        raise BudgetError("cached_input_tokens cannot exceed input_tokens")
+
+    spec = get_model_spec(model)
+    billable_uncached = input_tokens - cached_input_tokens
+    cached_rate = (
+        spec.cached_input_per_1m_usd
+        if spec.cached_input_per_1m_usd is not None
+        else spec.input_per_1m_usd
+    )
+    input_usd = round((billable_uncached / 1_000_000) * spec.input_per_1m_usd, 8)
+    cached_usd = round((cached_input_tokens / 1_000_000) * cached_rate, 8)
+    output_usd = round((output_tokens / 1_000_000) * spec.output_per_1m_usd, 8)
+    return CostBreakdown(
+        model=spec.name,
+        input_tokens=billable_uncached,
+        cached_input_tokens=cached_input_tokens,
+        output_tokens=output_tokens,
+        input_usd=input_usd,
+        cached_input_usd=cached_usd,
+        output_usd=output_usd,
+    )
+
+
+def project_monthly_cost(
+    requests_per_day: int,
+    avg_input_tokens: int,
+    avg_output_tokens: int,
+    model: str = "gpt-4o",
+    cache_hit_ratio: float = 0.0,
+    days: int = 30,
+) -> dict[str, float | int | str]:
+    """Project monthly spend given traffic volume and prompt cache hit ratio."""
+    if requests_per_day < 0 or days <= 0:
+        raise BudgetError("requests_per_day must be >= 0 and days > 0")
+    if not (0.0 <= cache_hit_ratio <= 1.0):
+        raise BudgetError("cache_hit_ratio must be in [0.0, 1.0]")
+
+    cached = int(round(avg_input_tokens * cache_hit_ratio))
+    per_req = estimate_cost(
+        input_tokens=avg_input_tokens,
+        output_tokens=avg_output_tokens,
+        model=model,
+        cached_input_tokens=cached,
+    )
+    total_requests = requests_per_day * days
+    return {
+        "model": per_req.model,
+        "total_requests": total_requests,
+        "per_request_usd": per_req.total_usd,
+        "monthly_usd": round(per_req.total_usd * total_requests, 4),
+    }
