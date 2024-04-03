@@ -14,5 +14,23 @@ def truncate_to_tokens(text: str, max_tokens: int, model: str = "gpt-4o") -> str
         return ""
     if estimate_tokens(text, model=model) <= max_tokens:
         return text
+    words = text.split(" ")
+    low, high = 0, len(words)
+    best = ""
+    while low <= high:
+        mid = (low + high) // 2
+        candidate = " ".join(words[:mid]).rstrip()
+        if candidate and estimate_tokens(candidate + "...", model=model) <= max_tokens:
+            best = candidate + "..."
+            low = mid + 1
+        elif mid == 0:
+            break
+        else:
+            high = mid - 1
+    if best:
+        return best
+    # Fallback character slice for single unbroken long token
+    char_limit = max(1, max_tokens * 3)
+    return text[:char_limit]
 
 
