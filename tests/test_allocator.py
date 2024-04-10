@@ -28,3 +28,12 @@ def test_allocator_preserves_high_priority_and_drops_overflow() -> None:
     assert by_name["history"].truncated
 
 
+def test_allocator_drops_unfit_non_truncatable_section() -> None:
+    alloc = BudgetAllocator(max_tokens=60, reserve_output_tokens=40)
+    plan = alloc.allocate([
+        BudgetSection("huge_fixed", "token " * 100, priority=1, truncatable=False),
+        BudgetSection("query", "Hi", priority=10),
+    ])
+    assert "huge_fixed" in plan.dropped_sections
+    with pytest.raises(BudgetError):
+        BudgetAllocator(max_tokens=50, reserve_output_tokens=50)
