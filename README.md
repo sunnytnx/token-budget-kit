@@ -31,3 +31,16 @@ plan = allocator.allocate([
 ])
 print(plan.total_allocated, cost.total_usd)
 ```
+## CLI Usage
+
+```bash
+token-budget-kit count --model gpt-4o "Hello world"
+token-budget-kit cost --model claude-3-5-sonnet --input-tokens 12000 --output-tokens 800
+```
+
+## Running Tests
+
+```bash
+pytest -v
+ruff check src tests
+```
